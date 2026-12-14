@@ -29,6 +29,7 @@ async function main() {
   const rows = await res.json();
 
   const items = {};
+  const images = {};
   for (const row of rows) {
     let v = row.v;
     if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { continue; } }
@@ -37,13 +38,17 @@ async function main() {
     if (!/^\d{3,}$/.test(code)) continue;
     const stock = (v.stock === '' || v.stock == null) ? null : Number(v.stock);
     items[code] = { t: String(v.title || ''), s: stock, o: !!v.soldout, p: Number(v.price) || 0 };
+    if (v.img && String(v.img).startsWith('data:')) images[code] = v.img;
   }
   if (Object.keys(items).length === 0) throw new Error('no items parsed');
 
-  // 3) 오늘 스냅샷 저장
+  // 3) 오늘 스냅샷 저장 (재고·가격만 — 작게, 날짜별로 누적)
   if (!existsSync('data')) mkdirSync('data');
   const date = kstDateStr();
   writeFileSync('data/' + date + '.json', JSON.stringify({ date: date, ts: kstIso(), items: items }));
+
+  // 3-1) 상품 이미지 저장 (매번 덮어씀 — 히스토리에 누적되지 않음)
+  writeFileSync('images.json', JSON.stringify(images));
 
   // 4) README 리포트 다시 그리기
   writeReadme();
