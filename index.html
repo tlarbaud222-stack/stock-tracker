@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>경쟁사 판매 추적</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#0f172a; --muted:#64748b;
+    --line:#e5e8ec; --accent:#4f46e5; --accent2:#0ea5e9;
+    --up:#dc2626; --restock:#0891b2; --warn:#f59e0b; --soldout:#94a3b8;
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 18px 60px;}
+  header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px;}
+  h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.02em;}
+  h1 .emoji{margin-right:6px}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px;}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:var(--shadow);}
+  .btn:hover{border-color:#cbd2da}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);}
+  .card .lbl{font-size:12px;color:var(--muted);font-weight:600;}
+  .card .val{font-size:24px;font-weight:800;margin-top:6px;letter-spacing:-.02em;line-height:1.1;}
+  .card .val small{font-size:14px;font-weight:700;color:var(--muted);margin-left:3px}
+  .card .note{font-size:12px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);}
+  .panel h2{font-size:14px;margin:0 0 12px;font-weight:700;}
+  .chart-box{position:relative;height:260px;}
+  .tablewrap{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;}
+  .thead-row{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap;}
+  .thead-row h2{font-size:14px;margin:0;font-weight:700;}
+  .search{border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:13px;min-width:180px;outline:none;}
+  .search:focus{border-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  th,td{padding:11px 14px;text-align:right;white-space:nowrap;}
+  th:first-child,td:first-child{text-align:left;white-space:normal;}
+  thead th{background:#fafbfc;color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;cursor:pointer;user-select:none;border-bottom:1px solid var(--line);}
+  thead th:hover{color:var(--ink)}
+  thead th .arr{opacity:.5;font-size:10px;margin-left:2px}
+  tbody tr{border-bottom:1px solid #f1f3f5;}
+  tbody tr:last-child{border-bottom:none}
+  tbody tr:hover{background:#fafbfc}
+  td.name{font-weight:600}
+  .pname{display:flex;align-items:center;gap:11px}
+  .thumb{width:42px;height:42px;border-radius:9px;object-fit:cover;background:#eef1f4;flex:0 0 42px;border:1px solid var(--line);}
+  .thumb.ph{display:inline-block;}
+  .sold{font-weight:800;color:var(--up)}
+  .restock{font-weight:700;color:var(--restock);font-size:12px}
+  .zero{color:var(--muted)}
+  .chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;}
+  .chip.on{background:#ecfdf5;color:#059669}
+  .chip.off{background:#f1f5f9;color:#64748b}
+  .low{color:var(--warn);font-weight:700}
+  .foot{color:var(--muted);font-size:12px;margin-top:18px;line-height:1.6;}
+  .loading{padding:60px;text-align:center;color:var(--muted);}
+  .banner{background:#eef2ff;border:1px solid #dfe3ff;color:#3730a3;border-radius:12px;padding:12px 16px;font-size:13px;margin-bottom:18px;}
+  @media(max-width:760px){.cards{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1><span class="emoji">📊</span>경쟁사 판매 추적</h1>
+      <div class="sub" id="sub">불러오는 중…</div>
+    </div>
+    <button class="btn" onclick="location.reload()">↻ 새로고침</button>
+  </header>
+  <div id="app"><div class="loading">데이터를 불러오는 중입니다…</div></div>
+  <div class="foot">
+    ℹ️ 경쟁사 주문 내역은 볼 수 없어 <b>공개 재고의 감소분</b>으로 추정한 값입니다.
+    재입고가 있으면 그날 판매는 실제보다 적게 잡히고 <b>재입고</b>로 표시됩니다. 정확한 매출이 아닌 <b>추세 참고용</b>입니다.
+  </div>
+</div>
+<script>
+const won = n => '₩' + Math.round(n).toLocaleString('ko-KR');
+const num = n => Number(n).toLocaleString('ko-KR');
+const pad = n => String(n).padStart(2,'0');
+function fmt(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function minus(i){ const d=new Date(); d.setDate(d.getDate()-i); return d; }
+
+async function loadSnaps(){
+  const snaps=[]; let found=false, misses=0;
+  for(let i=0;i<200;i++){
+    const ds=fmt(minus(i));
+    let r=null; try{ r=await fetch('data/'+ds+'.json',{cache:'no-store'}); }catch(e){}
+    if(r && r.ok){ try{ const j=await r.json(); snaps.push(j); found=true; misses=0; }catch(e){} }
+    else if(found){ misses++; if(misses>=5) break; }
+  }
+  snaps.sort((a,b)=> a.date<b.date?-1:1);
+  return snaps;
+}
+
+function dayTotals(snaps){
+  const out=[];
+  for(let i=1;i<snaps.length;i++){
+    const a=snaps[i-1], b=snaps[i]; let s=0;
+    for(const c in b.items){ const bc=b.items[c], ac=a.items[c];
+      if(!ac||bc.s==null||ac.s==null) continue; const d=ac.s-bc.s; if(d>0) s+=d; }
+    out.push({date:b.date, sold:s});
+  }
+  return out;
+}
+function avgSold(snaps){
+  const last=snaps.slice(-8), acc={}, cnt={};
+  for(let i=1;i<last.length;i++){ const a=last[i-1],b=last[i];
+    for(const c in b.items){ const bc=b.items[c],ac=a.items[c];
+      if(!ac||bc.s==null||ac.s==null) continue; const d=ac.s-bc.s;
+      if(d>=0){acc[c]=(acc[c]||0)+d;cnt[c]=(cnt[c]||0)+1;} } }
+  const av={}; for(const c in acc) av[c]=cnt[c]?acc[c]/cnt[c]:0; return av;
+}
+
+let rows=[], sortKey='sold', sortDir=-1, IMG={};
+function renderTable(filter){
+  let data=rows.filter(r=>!filter || r.title.toLowerCase().includes(filter.toLowerCase()));
+  data.sort((a,b)=>{ let x=a[sortKey],y=b[sortKey];
+    if(typeof x==='string'){x=x||'';y=y||'';return x<y?-sortDir:x>y?sortDir:0;}
+    x=(x==null?-1:x);y=(y==null?-1:y); return (x-y)*sortDir; });
+  const hasSales = rows.some(r=>r.sold!=null);
+  let h='<table><thead><tr>';
+  const cols = hasSales
+    ? [['title','상품'],['sold','어제 판매'],['rev','매출(추정)'],['stock','현재고'],['exp','소진 예상'],['status','상태']]
+    : [['title','상품'],['stock','현재고'],['status','상태']];
+  for(const [k,label] of cols){ const arr = sortKey===k ? (sortDir<0?'▼':'▲') : ''; h+='<th onclick="setSort(\''+k+'\')">'+label+' <span class="arr">'+arr+'</span></th>'; }
+  h+='</tr></thead><tbody>';
+  for(const r of data){
+    const thumb = IMG[r.code] ? '<img class="thumb" loading="lazy" src="'+IMG[r.code]+'">' : '<span class="thumb ph"></span>';
+    h+='<tr><td class="name"><div class="pname">'+thumb+'<span>'+esc(r.title)+'</span></div></td>';
+    if(hasSales){
+      let sc = r.sold>0 ? '<span class="sold">'+num(r.sold)+'개</span>'
+             : r.sold<0 ? '<span class="restock">+'+num(-r.sold)+' 재입고</span>'
+             : '<span class="zero">0</span>';
+      h+='<td>'+sc+'</td>';
+      h+='<td>'+(r.sold>0?won(r.rev):'<span class="zero">-</span>')+'</td>';
+    }
+    const stTxt = r.stock==null?'<span class="zero">-</span>':num(r.stock);
+    h+='<td>'+(r.low&&r.stock!=null&&r.stock>0?'<span class="low">'+stTxt+'</span>':stTxt)+'</td>';
+    if(hasSales){
+      let ex = (r.soldout||r.stock===0)?'품절':(r.exp!=null?'~'+num(r.exp)+'일':'-');
+      h+='<td>'+ex+'</td>';
+    }
+    h+='<td>'+((r.soldout||r.stock===0)?'<span class="chip off">품절</span>':'<span class="chip on">판매중</span>')+'</td>';
+    h+='</tr>';
+  }
+  h+='</tbody></table>';
+  document.getElementById('tbody-host').innerHTML=h;
+}
+function setSort(k){ if(sortKey===k) sortDir*=-1; else {sortKey=k;sortDir=(k==='title')?1:-1;} renderTable(document.getElementById('q').value); }
+function esc(s){ return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+
+(async function(){
+  const snaps = await loadSnaps();
+  try{ const ri=await fetch('images.json',{cache:'no-store'}); if(ri.ok) IMG=await ri.json(); }catch(e){}
+  const app=document.getElementById('app');
+  if(snaps.length===0){ app.innerHTML='<div class="banner">아직 저장된 데이터가 없어요. GitHub Actions에서 한 번 실행되면 여기에 표시됩니다.</div>'; document.getElementById('sub').textContent=''; return; }
+  const cur=snaps[snaps.length-1], prev=snaps.length>=2?snaps[snaps.length-2]:null;
+  document.getElementById('sub').textContent = '최근 집계: '+cur.date+(cur.ts?' ('+cur.ts.slice(11,16)+')':'')+' · 매일 00:00 자동 갱신';
+
+  const av=avgSold(snaps);
+  rows=[];
+  let totUnits=0, totRev=0, soldoutCnt=0, lowCnt=0;
+  for(const c in cur.items){
+    const it=cur.items[c];
+    const r={code:c, title:it.t||c, stock:it.s, price:it.p, soldout:it.o, sold:null, rev:0, exp:null, low:false, status:(it.o||it.s===0)?0:1};
+    if(prev && prev.items[c] && it.s!=null && prev.items[c].s!=null){
+      r.sold = prev.items[c].s - it.s;
+      if(r.sold>0){ r.rev=r.sold*it.p; totUnits+=r.sold; totRev+=r.rev; }
+    }
+    if(!it.o && it.s!==0 && av[c]>0 && it.s!=null){ r.exp=Math.floor(it.s/av[c]); if(r.exp<=3) r.low=true; }
+    if(it.o||it.s===0) soldoutCnt++; else if(r.low) lowCnt++;
+    rows.push(r);
+  }
+  const top = rows.filter(r=>r.sold>0).sort((a,b)=>b.sold-a.sold)[0];
+
+  // cards
+  let cardsHtml='';
+  if(prev){
+    cardsHtml =
+      card('어제 판매', num(totUnits)+'<small>개</small>', prev.date+' → '+cur.date) +
+      card('매출 (추정)', won(totRev), '') +
+      card('최다 판매', top?esc(top.title):'-', top?num(top.sold)+'개':'판매 없음') +
+      card('품절 / 임박', soldoutCnt+' <small>/</small> '+lowCnt, '품절 '+soldoutCnt+'종 · 임박 '+lowCnt+'종');
+  } else {
+    const totalStock = rows.reduce((s,r)=>s+(r.stock||0),0);
+    cardsHtml =
+      card('추적 상품', num(rows.length)+'<small>종</small>', '') +
+      card('총 재고', num(totalStock)+'<small>개</small>', '') +
+      card('품절', num(soldoutCnt)+'<small>종</small>', '') +
+      card('판매 집계', '내일부터', '비교할 전날 데이터가 쌓이면 표시');
+  }
+
+  let banner = prev ? '' : '<div class="banner">첫 스냅샷을 저장했어요. 내일 00:00 스냅샷이 쌓이면 <b>일별 판매·매출</b>이 차트와 표에 나타납니다.</div>';
+
+  app.innerHTML =
+    banner +
+    '<div class="cards">'+cardsHtml+'</div>'+
+    '<div class="charts">'+
+      '<div class="panel"><h2>'+(prev?'어제 판매 TOP 10':'현재 재고 TOP 10')+'</h2><div class="chart-box"><canvas id="barC"></canvas></div></div>'+
+      '<div class="panel"><h2>최근 판매 추이 (일별·추정)</h2><div class="chart-box"><canvas id="lineC"></canvas></div></div>'+
+    '</div>'+
+    '<div class="tablewrap"><div class="thead-row"><h2>상품별 상세</h2>'+
+      '<input id="q" class="search" placeholder="상품 검색…" oninput="renderTable(this.value)"></div>'+
+      '<div id="tbody-host" style="overflow-x:auto"></div></div>';
+
+  renderTable('');
+
+  // bar chart
+  const barData = prev
+    ? rows.filter(r=>r.sold>0).sort((a,b)=>b.sold-a.sold).slice(0,10)
+    : rows.filter(r=>r.stock!=null).sort((a,b)=>b.stock-a.stock).slice(0,10);
+  new Chart(document.getElementById('barC'),{
+    type:'bar',
+    data:{ labels:barData.map(r=>short(r.title)),
+      datasets:[{ data:barData.map(r=>prev?r.sold:r.stock), backgroundColor:'#4f46e5', borderRadius:6, maxBarThickness:28 }]},
+    options:{ indexAxis:'y', plugins:{legend:{display:false}}, responsive:true, maintainAspectRatio:false,
+      scales:{x:{grid:{color:'#f1f3f5'},ticks:{color:'#94a3b8'}},y:{grid:{display:false},ticks:{color:'#334155',font:{size:11}}}} }
+  });
+
+  // line chart
+  const dt=dayTotals(snaps).slice(-14);
+  new Chart(document.getElementById('lineC'),{
+    type:'line',
+    data:{ labels:dt.map(d=>d.date.slice(5)),
+      datasets:[{ data:dt.map(d=>d.sold), borderColor:'#0ea5e9', backgroundColor:'rgba(14,165,233,.12)',
+        fill:true, tension:.35, pointRadius:3, pointBackgroundColor:'#0ea5e9', borderWidth:2 }]},
+    options:{ plugins:{legend:{display:false}}, responsive:true, maintainAspectRatio:false,
+      scales:{x:{grid:{display:false},ticks:{color:'#94a3b8',font:{size:11}}},y:{grid:{color:'#f1f3f5'},ticks:{color:'#94a3b8'},beginAtZero:true}} }
+  });
+  if(dt.length===0){ document.getElementById('lineC').parentElement.innerHTML='<div style="color:#94a3b8;font-size:13px;padding:40px 0;text-align:center">데이터가 2일 이상 쌓이면 표시됩니다</div>'; }
+})();
+
+function card(lbl,val,note){ return '<div class="card"><div class="lbl">'+lbl+'</div><div class="val">'+val+'</div>'+(note?'<div class="note">'+note+'</div>':'')+'</div>'; }
+function short(s){ s=String(s); return s.length>16?s.slice(0,15)+'…':s; }
+</script>
+</body>
+</html>
