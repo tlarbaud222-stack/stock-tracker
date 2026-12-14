@@ -50,6 +50,9 @@ async function main() {
   // 3-1) 상품 이미지 저장 (매번 덮어씀 — 히스토리에 누적되지 않음)
   writeFileSync('images.json', JSON.stringify(images));
 
+  // 3-2) 대시보드 실시간 조회용 공개 접속 정보 (경쟁사 사이트가 방문자 누구에게나 내려주는 공개 값)
+  writeFileSync('meta.json', JSON.stringify({ url: url, key: key, ts: kstIso() }));
+
   // 4) README 리포트 다시 그리기
   writeReadme();
 }
