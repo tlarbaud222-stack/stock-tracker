@@ -28,17 +28,25 @@ async function main() {
   if (!res.ok) throw new Error('kv_store fetch failed: ' + res.status);
   const rows = await res.json();
 
+  // 현재 상품 구조: ord_cfg_cp_<id> = 상품(재고·품절·제목·코드·가격), ord_cprod_cp_<id> = 이미지
+  // (옛 ord_cfg_<6자리>는 재고가 빠진 잔재라 무시, 주문·고객 등 다른 키도 모두 무시)
   const items = {};
   const images = {};
   for (const row of rows) {
+    const kk = String(row.k || '');
     let v = row.v;
     if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { continue; } }
     if (!v || typeof v !== 'object') continue;
-    const code = String(v.code || row.k || '').replace(/^ord_cfg_/, '').trim();
-    if (!/^\d{3,}$/.test(code)) continue;
-    const stock = (v.stock === '' || v.stock == null) ? null : Number(v.stock);
-    items[code] = { t: String(v.title || ''), s: stock, o: !!v.soldout, p: Number(v.price) || 0 };
-    if (v.img && String(v.img).startsWith('data:')) images[code] = v.img;
+    if (/^ord_cfg_cp_/.test(kk)) {
+      const code = String(v.code || '').trim();
+      if (!/^\d{3,}$/.test(code)) continue;
+      const stock = (v.stock === '' || v.stock == null) ? null : Number(v.stock);
+      items[code] = { t: String(v.title || ''), s: stock, o: !!v.soldout, p: Number(v.price) || 0 };
+    } else if (/^ord_cprod_cp_/.test(kk)) {
+      const code = String(v.code || '').trim();
+      if (!/^\d{3,}$/.test(code)) continue;
+      if (v.img && String(v.img).startsWith('data:')) images[code] = v.img;
+    }
   }
   if (Object.keys(items).length === 0) throw new Error('no items parsed');
 
