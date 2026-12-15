@@ -42,16 +42,28 @@ async function main() {
   }
   if (Object.keys(items).length === 0) throw new Error('no items parsed');
 
-  // 3) 오늘 스냅샷 저장 (재고·가격만 — 작게, 날짜별로 누적)
+  // 3) 당일 '오픈' 스냅샷 저장 (하루 1회만 = 그날 첫 실행 ≈ 00:00 기준, 이후 실행은 덮어쓰지 않음)
   if (!existsSync('data')) mkdirSync('data');
   const date = kstDateStr();
-  writeFileSync('data/' + date + '.json', JSON.stringify({ date: date, ts: kstIso(), items: items }));
+  if (!existsSync('data/' + date + '.json')) {
+    writeFileSync('data/' + date + '.json', JSON.stringify({ date: date, ts: kstIso(), items: items }));
+  }
 
   // 3-1) 상품 이미지 저장 (매번 덮어씀 — 히스토리에 누적되지 않음)
   writeFileSync('images.json', JSON.stringify(images));
 
   // 3-2) 대시보드 실시간 조회용 공개 접속 정보 (경쟁사 사이트가 방문자 누구에게나 내려주는 공개 값)
   writeFileSync('meta.json', JSON.stringify({ url: url, key: key, ts: kstIso() }));
+
+  // 3-3) 신상품 감지: 처음 본 상품코드의 첫 등장 시각 기록 (최초 실행분은 null = 신상품 아님)
+  const firstRun = !existsSync('data/seen.json');
+  let seen = {};
+  if (!firstRun) { try { seen = JSON.parse(readFileSync('data/seen.json', 'utf8')); } catch (e) {} }
+  const nowIso = kstIso();
+  for (const code of Object.keys(items)) {
+    if (!seen[code]) seen[code] = { first: firstRun ? null : nowIso, title: items[code].t, price: items[code].p };
+  }
+  writeFileSync('data/seen.json', JSON.stringify(seen));
 
   // 4) README 리포트 다시 그리기
   writeReadme();
