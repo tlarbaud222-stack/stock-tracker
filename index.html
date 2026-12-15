@@ -84,7 +84,14 @@
   .thumb,.newcard img{cursor:zoom-in}
   #lb{display:none;position:fixed;inset:0;background:rgba(15,23,42,.82);z-index:50;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
   #lb img{max-width:92vw;max-height:88vh;border-radius:12px;background:#fff;box-shadow:0 12px 48px rgba(0,0,0,.45)}
-  .histwrap{max-height:340px;overflow:auto}
+  .histwrap{max-height:420px;overflow:auto}
+  .hrow{cursor:pointer}
+  .ddetail{background:#fafbfc}
+  .drow{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid #eef1f4;font-size:12.5px}
+  .drow .thumb{width:34px;height:34px;flex:0 0 34px}
+  .dnm{flex:1;font-weight:600;white-space:normal;text-align:left}
+  .dq{font-weight:800;color:var(--up);min-width:64px;text-align:right}
+  .dr{color:var(--muted);min-width:92px;text-align:right}
   @media(max-width:760px){.newgrid{grid-template-columns:1fr}}
   @media(max-width:760px){.cards{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}}
 </style>
@@ -156,7 +163,29 @@ function avgSold(snaps){
   const av={}; for(const c in acc) av[c]=cnt[c]?acc[c]/cnt[c]:0; return av;
 }
 
-let rows=[], sortKey='sold', sortDir=-1, IMG={}, LIVE=false;
+let rows=[], sortKey='sold', sortDir=-1, IMG={}, LIVE=false, DD={};
+function daySold(a,b){
+  const out=[];
+  for(const c in b.items){ const bc=b.items[c], ac=a.items[c];
+    if(!ac||bc.s==null||ac.s==null) continue; const d=ac.s-bc.s;
+    if(d>0) out.push({code:c, title:ac.t||bc.t||c, qty:d, rev:d*(ac.p||0)}); }
+  out.sort((x,y)=>y.qty-x.qty);
+  return out;
+}
+function toggleDay(id){
+  const el=document.getElementById(id), cont=document.getElementById('dd_'+id), ar=document.getElementById(id+'a');
+  if(!el) return;
+  if(el.style.display==='none'){
+    if(cont && !cont.dataset.loaded){
+      const det=DD[id]||[]; let dh='';
+      if(!det.length) dh='<div class="drow" style="color:#64748b">판매 기록 없음</div>';
+      for(const x of det){ const th=IMG[x.code]?'<img class="thumb" loading="lazy" src="'+IMG[x.code]+'">':'<span class="thumb ph"></span>';
+        dh+='<div class="drow">'+th+'<span class="dnm">'+esc(x.title)+'</span><span class="dq">'+num(x.qty)+'개</span><span class="dr">'+won(x.rev)+'</span></div>'; }
+      cont.innerHTML=dh; cont.dataset.loaded='1';
+    }
+    el.style.display='table-row'; if(ar) ar.textContent='▾';
+  } else { el.style.display='none'; if(ar) ar.textContent='▸'; }
+}
 function renderTable(filter){
   let data=rows.filter(r=>!filter || r.title.toLowerCase().includes(filter.toLowerCase()));
   data.sort((a,b)=>{ let x=a[sortKey],y=b[sortKey];
@@ -286,12 +315,16 @@ function mmddhm(iso){ const d=new Date(iso); return pad(d.getMonth()+1)+'/'+pad(
   const banner = (!LIVE && snaps.length<2)
     ? '<div class="banner">실시간 재고를 못 불러와서 기록 기준으로 표시 중이에요. (meta.json 생성 후 새로고침하면 실시간으로 바뀝니다.)</div>' : '';
 
-  const histRows = dayStats(snaps);
+  DD={};
   let histHtml='';
-  if(histRows.length){
-    histHtml='<div class="tablewrap" style="margin-top:14px"><div class="thead-row"><h2>📅 일별 기록 (누적 보관)</h2></div><div class="histwrap"><table><thead><tr><th>날짜</th><th>판매(추정)</th><th>매출(추정)</th></tr></thead><tbody>';
-    for(const d of histRows.slice().reverse()){
-      histHtml+='<tr><td class="name">'+d.date+'</td><td>'+(d.sold>0?num(d.sold)+'개':'-')+'</td><td>'+(d.rev>0?won(d.rev):'-')+'</td></tr>';
+  if(snaps.length>=2){
+    histHtml='<div class="tablewrap" style="margin-top:14px"><div class="thead-row"><h2>📅 일별 기록 (누적 보관)</h2><span style="font-size:12px;color:var(--muted)">날짜를 누르면 품목별로 펼쳐져요</span></div><div class="histwrap"><table><thead><tr><th>날짜</th><th>판매(추정)</th><th>매출(추정)</th></tr></thead><tbody>';
+    for(let i=snaps.length-1;i>=1;i--){
+      const a=snaps[i-1], b=snaps[i], rid='d'+i;
+      const det=daySold(a,b); DD[rid]=det;
+      const tot=det.reduce((s,x)=>s+x.qty,0), totR=det.reduce((s,x)=>s+x.rev,0);
+      histHtml+='<tr class="hrow" onclick="toggleDay(\''+rid+'\')"><td class="name"><span id="'+rid+'a">▸</span> '+a.date+'</td><td>'+(tot>0?num(tot)+'개':'-')+'</td><td>'+(totR>0?won(totR):'-')+'</td></tr>';
+      histHtml+='<tr id="'+rid+'" style="display:none"><td colspan="3" style="padding:0"><div class="ddetail" id="dd_'+rid+'"></div></td></tr>';
     }
     histHtml+='</tbody></table></div></div>';
   }
