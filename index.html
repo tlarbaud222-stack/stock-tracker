@@ -67,6 +67,15 @@
   .foot{color:var(--muted);font-size:12px;margin-top:18px;line-height:1.6;}
   .loading{padding:60px;text-align:center;color:var(--muted);}
   .banner{background:#eef2ff;border:1px solid #dfe3ff;color:#3730a3;border-radius:12px;padding:12px 16px;font-size:13px;margin-bottom:18px;}
+  .newbox{background:#fff;border:1px solid #fde68a;border-radius:14px;padding:14px 16px;margin-bottom:18px;box-shadow:var(--shadow);}
+  .newhead{font-size:14px;font-weight:800;margin-bottom:12px;color:#b45309}
+  .newhead span{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px}
+  .newgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .newcard{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px}
+  .newcard img,.newcard .nph{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eef1f4;flex:0 0 44px;border:1px solid var(--line)}
+  .nt{font-size:13px;font-weight:700;line-height:1.3}
+  .nmeta{font-size:11.5px;color:var(--muted);margin-top:2px}
+  @media(max-width:760px){.newgrid{grid-template-columns:1fr}}
   @media(max-width:760px){.cards{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}}
 </style>
 </head>
@@ -149,7 +158,8 @@ function renderTable(filter){
   h+='</tr></thead><tbody>';
   for(const r of data){
     const thumb = IMG[r.code] ? '<img class="thumb" loading="lazy" src="'+IMG[r.code]+'">' : '<span class="thumb ph"></span>';
-    h+='<tr><td class="name"><div class="pname">'+thumb+'<span>'+esc(r.title)+'</span></div></td>';
+    const nb = r.isNew ? '🆕 ' : '';
+    h+='<tr><td class="name"><div class="pname">'+thumb+'<span>'+nb+esc(r.title)+'</span></div></td>';
     let sc = r.sold>0 ? '<span class="sold">'+num(r.sold)+'개</span>'
            : r.sold<0 ? '<span class="restock">+'+num(-r.sold)+' 재입고</span>'
            : '<span class="zero">0</span>';
@@ -169,12 +179,15 @@ function setSort(k){ if(sortKey===k) sortDir*=-1; else {sortKey=k;sortDir=(k==='
 function esc(s){ return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
 function card(lbl,val,note,hot){ return '<div class="card'+(hot?' hot':'')+'"><div class="lbl">'+lbl+'</div><div class="val">'+val+'</div>'+(note?'<div class="note">'+note+'</div>':'')+'</div>'; }
 function short(s){ s=String(s); return s.length>16?s.slice(0,15)+'…':s; }
+function isRecent(iso){ if(!iso) return false; const t=Date.parse(iso); if(isNaN(t)) return false; return (Date.now()-t) < 7*24*3600*1000; }
+function mmddhm(iso){ const d=new Date(iso); return pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
 
 (async function(){
   const app=document.getElementById('app');
   const snaps = await loadSnaps();
   try{ const ri=await fetch('images.json',{cache:'no-store'}); if(ri.ok) IMG=await ri.json(); }catch(e){}
   let meta=null; try{ const rm=await fetch('meta.json',{cache:'no-store'}); if(rm.ok) meta=await rm.json(); }catch(e){}
+  let SEEN={}; try{ const rs=await fetch('data/seen.json',{cache:'no-store'}); if(rs.ok) SEEN=await rs.json(); }catch(e){}
 
   if(snaps.length===0){ app.innerHTML='<div class="banner">아직 저장된 데이터가 없어요. GitHub Actions에서 한 번 실행되면 여기에 표시됩니다.</div>'; document.getElementById('sub').textContent=''; return; }
 
@@ -200,12 +213,25 @@ function short(s){ s=String(s); return s.length>16?s.slice(0,15)+'…':s; }
       if(nowStock!=null) sold = b.s - nowStock;
     }
     const r={code:c,title,stock,price,soldout,sold,rev:(sold>0?sold*price:0),exp:null,low:false};
+    r.firstSeen = (SEEN[c] && SEEN[c].first) || null;
+    r.isNew = isRecent(r.firstSeen);
     if(!soldout && stock!==0 && av[c]>0 && stock!=null){ r.exp=Math.floor(stock/av[c]); if(r.exp<=3) r.low=true; }
     if(soldout||stock===0) soldoutCnt++; else if(r.low) lowCnt++;
     if(sold>0){ totUnits+=sold; totRev+=r.rev; }
     rows.push(r);
   }
   const top = rows.filter(r=>r.sold>0).sort((a,b)=>b.sold-a.sold)[0];
+
+  const newRows = rows.filter(r=>r.isNew).sort((a,b)=> (b.firstSeen||'')<(a.firstSeen||'')?-1:1);
+  let newHtml='';
+  if(newRows.length){
+    newHtml='<div class="newbox"><div class="newhead">🆕 신상품 <span>최근 7일 · '+newRows.length+'종</span></div><div class="newgrid">';
+    for(const r of newRows.slice(0,12)){
+      const th = IMG[r.code] ? '<img loading="lazy" src="'+IMG[r.code]+'">' : '<span class="nph"></span>';
+      newHtml+='<div class="newcard">'+th+'<div><div class="nt">'+esc(r.title)+'</div><div class="nmeta">'+(r.firstSeen?mmddhm(r.firstSeen)+' 처음 포착':'')+' · 재고 '+(r.stock==null?'-':num(r.stock))+' · '+won(r.price)+'</div></div></div>';
+    }
+    newHtml+='</div></div>';
+  }
 
   let cardsHtml;
   if(LIVE){
@@ -241,6 +267,7 @@ function short(s){ s=String(s); return s.length>16?s.slice(0,15)+'…':s; }
 
   app.innerHTML =
     banner +
+    newHtml +
     '<div class="cards">'+cardsHtml+'</div>'+
     '<div class="charts">'+
       '<div class="panel"><h2>'+(top?(LIVE?'지금까지 판매 TOP 10':'판매 TOP 10'):'현재 재고 TOP 10')+'</h2><div class="chart-box"><canvas id="barC"></canvas></div></div>'+
