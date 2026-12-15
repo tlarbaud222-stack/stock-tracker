@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
 <title>경쟁사 판매 추적</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#4f46e5" />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADD0lEQVR4Xu3dzU3cUBhAUUCUkBUFwRI6SEpLOmBLQbBKDSEi0kSIJENsP88M1+esx59l6erp8eaH89vrx+cziLiIPAf8ImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE3KZeppGOLrj8//nPPl4tuQe6zl3D8NYmdfyG+datiCZlLIpx62PfTGTVmV/2bp9aMJesNGxThqzgiCJkXQGzV6VR09by5BkyLoDVprNV1r7hSCJkXQpAiaFEGTImhSBL1Ba32waK25UwiaFEFv1OjVdPS8uQRNiqA3bNSqOmrOCILeuKUxLr1+NN9Y4bcpn8U4tZB3BM0ffEkWToQ9NCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJuUy9TRHdP9wNfnudzdPk69hPz/WuNCckN8S9ji2HKQIeoERq/OLUXM4EzQtVmhSBE2KYzsmmbPfP+QpjqD5L3NC3tlde4iwbTlIETTvWrI6vzZqzj6CJkXQpAialOQpx5y92iH+Amd9qaDnhHyMoyXWY8tBSiboJavzoY+WWE8maHghaFIETYqgSRE0KYImRdCkpN4p3Jo5Z+/1t/gF/QHNCXnnkN8eOQZbDlIE/cEsWZ1fGzXn1AiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEnJBD3qB1SmzJny2n2mzJny2o98z7nOb68fn+devLb7h6vva9+Dw7m7efq09t0yKzS8EDQpgiZF0KQImhRBk3LSx3YwlRWaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE2KoEkRNCmCJkXQpAiaFEGTImhSBE3KTx9DdzpqnTJYAAAAAElFTkSuQmCC" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="판매추적" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root{
@@ -133,14 +139,6 @@ async function fetchLive(meta){
   return Object.keys(live).length?live:null;
 }
 
-function dayTotals(snaps){
-  const out=[];
-  for(let i=1;i<snaps.length;i++){ const a=snaps[i-1], b=snaps[i]; let s=0;
-    for(const c in b.items){ const bc=b.items[c], ac=a.items[c];
-      if(!ac||bc.s==null||ac.s==null) continue; const d=ac.s-bc.s; if(d>0) s+=d; }
-    out.push({date:b.date, sold:s}); }
-  return out;
-}
 function dayStats(snaps){
   const out=[];
   for(let i=1;i<snaps.length;i++){ const a=snaps[i-1], b=snaps[i]; let s=0, rev=0;
