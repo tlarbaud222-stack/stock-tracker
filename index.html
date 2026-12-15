@@ -191,9 +191,11 @@ function mmddhm(iso){ const d=new Date(iso); return pad(d.getMonth()+1)+'/'+pad(
 
   if(snaps.length===0){ app.innerHTML='<div class="banner">아직 저장된 데이터가 없어요. GitHub Actions에서 한 번 실행되면 여기에 표시됩니다.</div>'; document.getElementById('sub').textContent=''; return; }
 
-  const base = snaps[snaps.length-1];
   const live = await fetchLive(meta);
   LIVE = !!live;
+  const today = fmt(new Date());
+  const prior = snaps.filter(s => s.date !== today);
+  const base = (LIVE && prior.length) ? prior[prior.length-1] : snaps[snaps.length-1];
   const av = avgSold(snaps);
 
   const codes = new Set(Object.keys(base.items));
